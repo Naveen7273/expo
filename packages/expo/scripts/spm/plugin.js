@@ -101,6 +101,7 @@ const {
   headersStandInsOf,
   rnLibraryLinks,
   rnLibraryPlaceholdersOf,
+  settingsPackagesOf,
 } = require('./direct');
 const {
   emitExpoModulesJSIHeadersPackage,
@@ -110,6 +111,7 @@ const {
 const { readPrebuiltMetadata } = require('./metadata');
 const { readPodspecFacts } = require('./podspec');
 const { scriptPhasesForModules } = require('./script-phases');
+const { updatesNativeDebug } = require('./settings-packages');
 
 const CORE_POD = 'ExpoModulesCore';
 const CORE_PACKAGE = 'expo-modules-core';
@@ -660,7 +662,8 @@ function emitSourceModule(identity, hasManifest, emitContext, dumpManifest) {
     const { json, manifest } = dumpManifest(moduleRoot, packageName);
     const standIns = headersStandInsOf(manifest);
     const placeholders = rnLibraryPlaceholdersOf(manifest);
-    if (standIns.length === 0 && placeholders.length === 0) {
+    const settingsPackages = settingsPackagesOf(manifest);
+    if (standIns.length === 0 && placeholders.length === 0 && settingsPackages.length === 0) {
       return emitSourceManifestPackage(moduleRoot, emitContext, json);
     }
     const headersXCFrameworks = Object.fromEntries(
@@ -679,6 +682,8 @@ function emitSourceModule(identity, hasManifest, emitContext, dumpManifest) {
       placeholders,
       reactNativeLibsDir: emitContext.reactNativeLibsDir,
       minimumIosDeploymentTarget: emitContext.minimumIosDeploymentTarget,
+      settingsPackages,
+      settingsInputs: emitContext.settingsInputs,
       manifest,
     });
     return { ...emission, direct: true };
@@ -890,8 +895,9 @@ function manifestDumper() {
  * Every pass, over fresh pod records, with the pods in `fallbackPods` linked precompiled
  * though a buildFromSource pattern matches them.
  *
- * @param sourceContext `{ react, outDir, codegenPkgPath, jsiHeadersPkgPath, reactNativeLibsDir }`:
- *   what every emitted package is generated against, besides what pass 1 decides.
+ * @param sourceContext `{ react, outDir, codegenPkgPath, jsiHeadersPkgPath, reactNativeLibsDir,
+ *   settingsInputs }`: what every emitted package is generated against, besides what pass 1
+ *   decides.
  * @param gatedCompanions `indexGatedCompanions`'s result, which pass 1 links companions from
  *   and pass 3 generates packages from.
  */
@@ -1269,6 +1275,11 @@ module.exports = function expoSpmPlugin(context) {
     ]),
     podfileProperties: readPodfileProperties(appTarget.podfilePropertiesPath),
   };
+  const settingsInputs = {
+    env: process.env,
+    podfileProperties: autolinkGate.podfileProperties,
+    autolinkedPackages: autolinkGate.autolinkedPackages,
+  };
   const outDir = path.join(outputDir, 'expo');
   // The old contract generated mutable binaryTarget packages here. They are
   // invalid under automatic configuration selection and must never survive a
@@ -1299,6 +1310,7 @@ module.exports = function expoSpmPlugin(context) {
       codegenPkgPath,
       jsiHeadersPkgPath,
       reactNativeLibsDir: path.join(outputDir, 'libs'),
+      settingsInputs,
     },
     gatedCompanions,
     autolinkGate,
@@ -1483,7 +1495,10 @@ module.exports = function expoSpmPlugin(context) {
     console.log(`[expo-spm-plugin] generated ExpoModulesProvider.swift → ${providerPath}`);
   }
 
-  const scriptPhases = scriptPhasesForModules(modules.map((m) => m.packageName));
+  const scriptPhases = scriptPhasesForModules(
+    modules.map((m) => m.packageName),
+    { updatesNativeDebug: updatesNativeDebug(settingsInputs) }
+  );
   if (scriptPhases.length > 0) {
     console.log(
       `[expo-spm-plugin] script phases (${scriptPhases.length}): ${scriptPhases.map((p) => p.id).join(', ')}`
