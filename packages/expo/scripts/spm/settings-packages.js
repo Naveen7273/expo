@@ -199,15 +199,45 @@ function expoUpdatesSettings(inputs) {
 }
 
 /**
+ * The defines ExpoObserve.podspec sets, under the names its Swift and Objective-C sources read. As
+ * in the podspec, the version of expo-observe is that of the module, and the others are the app's.
+ */
+function expoObserveSettings({ env, packageVersion, moduleVersion }) {
+  const version = (name, packageName, versionOf) => ({
+    name,
+    type: 'String',
+    value: versionOf(packageName),
+    macro: name,
+    source: `the "version" in the package.json of ${packageName}`,
+  });
+  return [
+    version('EXPO_OBSERVE_VERSION', 'expo-observe', moduleVersion),
+    version('REACT_NATIVE_VERSION', 'react-native', packageVersion),
+    version('EXPO_SDK_VERSION', 'expo', packageVersion),
+    {
+      name: 'EAS_BUILD_ID',
+      type: 'String',
+      value: env.EAS_BUILD_ID || null,
+      macro: 'EXPO_EAS_BUILD_ID',
+      source: 'the EAS_BUILD_ID environment variable',
+    },
+  ];
+}
+
+/**
  * The settings packages a checked-in manifest can depend on, by package name: the npm package
  * whose settings it holds, as `packageName`, and its constants, as `constants(inputs)` returns
  * them for `settingsPackageFiles`, each with its `macro`, `source` and `macroForm` when it is
- * also a C macro. `inputs` is `{ env, podfileProperties, autolinkedPackages }`,
- * `autolinkedPackages` a Set of npm package names. Every entry has this one shape: a settings
- * package holds settings only, never binary targets or other sources.
+ * also a C macro. `inputs` is `{ env, podfileProperties, autolinkedPackages, packageVersion,
+ * moduleVersion }`, `autolinkedPackages` a Set of npm package names,
+ * `packageVersion(packageName)` the version of the npm package the app resolves, and
+ * `moduleVersion(packageName)` the version of the module autolinking found as that npm package,
+ * from the package.json where it found it, or else `packageVersion(packageName)`. Every entry has
+ * this one shape: a settings package holds settings only, never binary targets or other sources.
  */
 const SETTINGS_PACKAGES = {
   ExpoUpdatesSettings: { packageName: 'expo-updates', constants: expoUpdatesSettings },
+  ExpoObserveSettings: { packageName: 'expo-observe', constants: expoObserveSettings },
 };
 
 module.exports = { SETTINGS_PACKAGES, settingsPackageFiles, updatesNativeDebug };
