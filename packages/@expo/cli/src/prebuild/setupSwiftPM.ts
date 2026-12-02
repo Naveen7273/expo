@@ -50,9 +50,7 @@ export function getSwiftPMMarkerPath(projectRoot: string): string | null {
  * `ios.useCocoaPods` is `true`.
  */
 export function isSwiftPMEnabled(exp: ExpoConfig): boolean {
-  // `ios.useCocoaPods` is not in the generated ExpoConfig schema yet.
-  const ios: (ExpoConfig['ios'] & { useCocoaPods?: unknown }) | undefined = exp.ios;
-  return ios?.useCocoaPods !== true;
+  return exp.ios?.useCocoaPods !== true;
 }
 
 /**
