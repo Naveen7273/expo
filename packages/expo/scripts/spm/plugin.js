@@ -1180,7 +1180,11 @@ module.exports = function expoSpmPlugin(context) {
   // us that root directly.
   const appRoot = context.projectRoot;
   configureSpmUpdateCommand({ appRoot, reactNativeRoot: appReactNativeRoot(context, appRoot) });
-  const { modules, extraDependencies, buildFromSource = [] } = resolveExpoModules(appRoot);
+  const {
+    modules,
+    extraDependencies,
+    buildFromSource = [],
+  } = resolveExpoModules(appRoot, context.appRoot);
   const matchBuildFromSource = buildFromSourceMatcher(buildFromSource);
   const metadata = readPrebuiltMetadata(appRoot);
   const autolinkedRoots = collectAutolinkedRoots(autolinking);
